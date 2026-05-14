@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { width: 280px; font-family: sans-serif; background: #1a1a2e; color: #eee; padding: 16px; }
+    h2 { font-size: 15px; margin-bottom: 4px; color: #22c55e; }
+    .sub { font-size: 11px; color: #666; margin-bottom: 12px; }
+    label { font-size: 12px; color: #aaa; display: block; margin-bottom: 4px; }
+    input { width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #333; background: #0f0f23; color: #eee; font-size: 13px; margin-bottom: 10px; }
+    button { width: 100%; padding: 9px; border-radius: 6px; border: none; font-weight: bold; cursor: pointer; font-size: 14px; margin-bottom: 6px; }
+    #save { background: #22c55e; color: #000; }
+    #inject { background: #3b82f6; color: #fff; }
+    #status { font-size: 12px; text-align: center; min-height: 16px; margin-bottom: 8px; }
+    .hotkeys { font-size: 11px; color: #666; line-height: 1.9; border-top: 1px solid #333; padding-top: 10px; }
+    kbd { background: #333; border-radius: 3px; padding: 1px 6px; font-family: monospace; color: #fff; }
+  </style>
+</head>
+<body>
+  <h2>ConQuiztador Helper</h2>
+  <p class="sub">Groq — gratuit, 14.400 cereri/zi → console.groq.com</p>
+  <label>Groq API Key</label>
+  <input type="password" id="groqKey" placeholder="gsk_..." />
+  <button id="save">Salvează</button>
+  <button id="inject">Activează pe pagina curentă</button>
+  <div id="status"></div>
+  <div class="hotkeys">
+    <kbd>R</kbd> DOM → răspuns text (rapid)<br>
+    <kbd>S</kbd> Screenshot → răspuns vision<br>
+    <kbd>H</kbd> Ascunde overlay
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
