@@ -1,7 +1,9 @@
 // Modelele se schimbă des la furnizori — ține-le aici, într-un singur loc.
 // Dacă un model dispare, îl schimbi o dată și merge din nou.
 const GROQ_TEXT_MODEL = 'qwen/qwen3.8-27b';
-const GEMINI_VISION_MODEL = 'gemini-2.5-flash';
+// Aliasul "-latest" urmărește automat modelul flash curent de la Google,
+// deci nu moare când se retrage o versiune.
+const GEMINI_VISION_MODEL = 'gemini-flash-latest';
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'ANSWER_FROM_DOM') {
@@ -62,10 +64,15 @@ async function geminiRequest(model, key, body) {
   return { ok: res.ok, status: res.status, data };
 }
 
+// Modele care apar în listă dar nu fac ce ne trebuie (imagine/audio/video/research).
+const GEMINI_EXCLUDE = /embedding|aqa|imagen|veo|tts|lyria|nano-banana|image|robotics|computer-use|transcribe|deep-research|antigravity|gemma/i;
+
 // Caută un model Gemini care chiar există pe cheia asta, dacă cel implicit a dispărut.
-async function findVisionModel(key) {
+// Atenție: ListModels întoarce și modele retrase (2.5-flash apare, dar dă 404 la
+// generateContent), deci sar peste cel care tocmai a eșuat.
+async function findVisionModel(key, failedModel) {
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`
+    `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}&pageSize=200`
   );
   if (!res.ok) return null;
   const data = await res.json().catch(() => ({}));
@@ -73,10 +80,15 @@ async function findVisionModel(key) {
   const usable = (data.models || [])
     .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
     .map(m => m.name.replace(/^models\//, ''))
-    .filter(n => !/embedding|aqa|imagen|veo|tts/i.test(n));
+    .filter(n => !GEMINI_EXCLUDE.test(n) && n !== failedModel);
 
-  // Preferă "flash" — e rapid și intră în cota gratuită.
-  return usable.find(n => n.includes('flash')) || usable[0] || null;
+  // Aliasurile "-latest" sunt cele mai sigure: Google le mută pe modelul curent.
+  return usable.find(n => n === 'gemini-flash-latest')
+      || usable.find(n => n.includes('flash') && n.endsWith('-latest'))
+      || usable.find(n => n.endsWith('-latest'))
+      || usable.find(n => n.includes('flash') && !n.includes('preview'))
+      || usable[0]
+      || null;
 }
 
 async function callGemini(base64, prompt) {
@@ -101,19 +113,27 @@ async function callGemini(base64, prompt) {
   let model = geminiModel || GEMINI_VISION_MODEL;
   let { ok, status, data } = await geminiRequest(model, geminiKey, body);
 
-  // Unele modele nu acceptă thinkingConfig — încearcă din nou fără el.
-  if (!ok && status === 400 && /thinking/i.test(data.error?.message || '')) {
+  // Unele modele resping thinkingConfig, dar Google întoarce doar
+  // "Request contains an invalid argument." — fără să zică de ce.
+  // Deci la ORICE 400 încercăm din nou fără el.
+  if (!ok && status === 400 && body.generationConfig.thinkingConfig) {
     delete body.generationConfig.thinkingConfig;
     ({ ok, status, data } = await geminiRequest(model, geminiKey, body));
   }
 
   // Modelul a dispărut? Caută unul valid și ține-l minte.
   if (!ok && (status === 404 || data.error?.status === 'NOT_FOUND')) {
-    const found = await findVisionModel(geminiKey);
+    const found = await findVisionModel(geminiKey, model);
     if (!found) throw new Error('Niciun model Gemini disponibil pe cheia asta');
     model = found;
-    chrome.storage.sync.set({ geminiModel: model });
     ({ ok, status, data } = await geminiRequest(model, geminiKey, body));
+
+    // Reîncearcă și aici fără thinkingConfig — modelul nou poate să nu-l accepte.
+    if (!ok && status === 400 && body.generationConfig.thinkingConfig) {
+      delete body.generationConfig.thinkingConfig;
+      ({ ok, status, data } = await geminiRequest(model, geminiKey, body));
+    }
+    if (ok) chrome.storage.sync.set({ geminiModel: model });
   }
 
   if (!ok) throw new Error(data.error?.message || `Gemini HTTP ${status}`);
@@ -154,7 +174,7 @@ async function answerFromScreenshot(tabId, sendResponse) {
 
     const answer = await callGemini(
       base64,
-      'Acesta este un screenshot dintr-un joc de trivia românesc. Citește întrebarea și variantele din popup. Răspunde DOAR cu textul variantei corecte, fără explicații.'
+      'Acesta este un screenshot dintr-un joc de trivia românesc. Citește întrebarea și variantele din popup. Răspunde DOAR cu textul variantei corecte, exact cum e scris, fără litera variantei (A/B/C/D) și fără explicații.'
     );
 
     sendResponse({ answer });

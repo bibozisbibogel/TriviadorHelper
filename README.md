@@ -15,9 +15,15 @@ Two providers, because Groq's free tier no longer serves a vision-capable model:
 | Path | Key | Provider | Model |
 |------|-----|----------|-------|
 | `R` — DOM text | Groq | `api.groq.com` | `qwen/qwen3.8-27b` |
-| `S` — screenshot | Gemini | `generativelanguage.googleapis.com` | `gemini-2.5-flash` |
+| `S` — screenshot | Gemini | `generativelanguage.googleapis.com` | `gemini-flash-latest` |
 
-Both model names live as constants at the top of `extension/background.js`. Providers retire models often — if you get a "model does not exist" error, change it there. The Gemini path also self-heals: on a 404 it queries the API for a live model, picks one, and remembers it.
+Both model names live as constants at the top of `extension/background.js`. Providers retire models often — if you get a "model does not exist" error, change it there.
+
+The Gemini side is built to survive that on its own:
+
+- `gemini-flash-latest` is an alias Google repoints at the current Flash model, so it doesn't rot the way a pinned version does.
+- If it 404s anyway, the extension queries the live model list, picks a working one, and caches it. It explicitly skips the model that just failed — the API lists retired models that then 404 on use, so trusting the list alone isn't enough.
+- Some models reject the `thinkingConfig` tuning with a generic "invalid argument", so any 400 triggers one retry without it.
 
 ## Installation
 
@@ -32,7 +38,7 @@ Both model names live as constants at the top of `extension/background.js`. Prov
 **Gemini** — for screenshots (`S`):
 1. Go to [aistudio.google.com/apikey](https://aistudio.google.com/apikey)
 2. **Create API key**
-3. Copy it (starts with `AIza...`)
+3. Copy it (Google issues more than one format — `AIza...` and `AQ....` both work)
 
 Either key works on its own — with only Groq, `R` works and `S` errors; with only Gemini, the reverse.
 

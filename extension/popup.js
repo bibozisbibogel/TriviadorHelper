@@ -15,8 +15,13 @@ document.getElementById('save').addEventListener('click', () => {
   if (groq && !groq.startsWith('gsk_')) {
     setStatus('Cheia Groq trebuie să înceapă cu gsk_', '#ef4444'); return;
   }
-  if (gemini && !gemini.startsWith('AIza')) {
-    setStatus('Cheia Gemini trebuie să înceapă cu AIza', '#ef4444'); return;
+  // Google emite mai multe formate de cheie (AIza..., AQ....) — nu verifica prefixul,
+  // doar că nu e din greșeală cheia de Groq.
+  if (gemini && gemini.startsWith('gsk_')) {
+    setStatus('Aia e cheia Groq, nu Gemini', '#ef4444'); return;
+  }
+  if (gemini && gemini.length < 20) {
+    setStatus('Cheia Gemini pare incompletă', '#ef4444'); return;
   }
 
   chrome.storage.sync.get('geminiKey', prev => {
